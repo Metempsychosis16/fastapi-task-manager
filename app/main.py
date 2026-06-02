@@ -56,7 +56,7 @@ app.mount("/uploads",StaticFiles(directory="app/uploads"),name="upload")
 
 #database
 
-Base.metadata.create_all(bind=engine)
+#Base.metadata.create_all(bind=engine)
 
 
 #routes

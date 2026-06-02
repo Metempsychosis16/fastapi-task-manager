@@ -20,9 +20,9 @@ class TaskDB(Base):
 
 class TaskCreate(BaseModel):
 
-    title:str=Field(min_length=3)
-    description:str=Field(min_length=5)
-    completed:bool=False
+    title:str=Field(min_length=3,max_length=70)
+    description:Optional[str]=Field(min_length=5,max_length=1000)
+    completed:Optional[bool]=False
 
 class TaskUpdate(BaseModel):
 
