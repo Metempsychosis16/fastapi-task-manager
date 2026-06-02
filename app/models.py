@@ -59,6 +59,7 @@ class UserResponse(BaseModel):
 
 class UserDB(Base):
     __tablename__="users"
+    role=Column(String,default="user")
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)

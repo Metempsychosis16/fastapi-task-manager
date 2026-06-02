@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app.auth import verify_token
+from app.models import UserDB
 
 security=HTTPBearer()
 
@@ -23,7 +24,7 @@ async def get_current_user(
                            credentials: HTTPAuthorizationCredentials = Depends(security)
 ):
     token = credentials.credentials
-    email = verify_token(token)
+    user_data = verify_token(token)
     
-    return email
+    return user_data
 
