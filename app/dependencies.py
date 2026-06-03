@@ -5,7 +5,7 @@ from fastapi.security import HTTPBearer,HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
-from app.auth import verify_token
+from app.token_service import verify_token
 from app.models import UserDB
 
 security=HTTPBearer()

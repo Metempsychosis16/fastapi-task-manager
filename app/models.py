@@ -68,3 +68,7 @@ class SortOrder(str,Enum):
     desc="desc"
 class MessageResponse(BaseModel):
     message:str
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token:str
