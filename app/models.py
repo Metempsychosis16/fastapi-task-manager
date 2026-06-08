@@ -5,8 +5,9 @@ from pydantic import BaseModel,Field,EmailStr
 from enum import Enum
 from typing import Optional
 from uuid import UUID, uuid4
-from sqlalchemy import Column,String,Boolean,ForeignKey
+from sqlalchemy import Column,String,Boolean,ForeignKey,DateTime
 from app.database import Base
+from datetime import datetime
 
 class TaskDB(Base):
     __tablename__="tasks"
@@ -16,6 +17,8 @@ class TaskDB(Base):
     description=Column(String)
     completed=Column(Boolean,default=False)
     owner_email=Column(String,ForeignKey("users.email"))
+    created_at=Column(DateTime,default=datetime.utcnow,nullable=False)
+    updated_at=Column(DateTime,default=datetime.utcnow,onupdate=datetime.utcnow,nullable=False)
 
 
 class TaskCreate(BaseModel):
@@ -36,6 +39,8 @@ class TaskResponse(BaseModel):
     title:str
     description:str
     completed:bool
+    created_at:datetime
+    updated_at:datetime
 
 class UserCreate(BaseModel):
     email:EmailStr
@@ -72,3 +77,5 @@ class MessageResponse(BaseModel):
 
 class RefreshTokenRequest(BaseModel):
     refresh_token:str
+    
+
