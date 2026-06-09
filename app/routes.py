@@ -8,7 +8,7 @@ from uuid import uuid4
 from sqlalchemy import desc
 
 
-from app.models import TaskDB,TaskCreate,TaskUpdate,TaskResponse,UserCreate,UserResponse,UserDB,SortOrder,MessageResponse,RefreshTokenRequest
+from app.models import TaskDB,TaskCreate,TaskUpdate,TaskResponse,UserCreate,UserResponse,UserDB,SortOrder,MessageResponse,RefreshTokenRequest,ForgotPasswordRequest,ResetPasswordRequest
 from app.auth import hash_password,verify_password
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -17,7 +17,9 @@ from fastapi import UploadFile,File
 import shutil
 import os
 from app.permissions import require_admin
-from app.token_service import create_access_token,verify_token,verify_refresh_token,create_refresh_token
+from app.token_service import create_access_token,verify_token,verify_refresh_token,create_refresh_token,create_verification_token,verify_verification_token,create_password_reset_token,verify_password_reset_token
+from app.email_service import send_verification_email,send_password_reset_email
+
 
 router=APIRouter()
 
@@ -129,9 +131,9 @@ async def register(user:UserCreate,db:Session=Depends(get_db)):
     db.commit()
     db.refresh(db_user)
 
-    token=create_verification_token(new_user.email)
+    token=create_verification_token(db_user.email)
 
-    await send_verification_email(new_user.email,token)
+    await send_verification_email(db_user.email,token)
 
 
 
@@ -151,7 +153,7 @@ async def login(user:UserCreate,db:Session=Depends(get_db)):
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 
-    if not user.is_verified:
+    if not db_user.is_verified:
         raise HTTPException(status_code=403,detail="Email Not verified")
 
     access_token=create_access_token({"sub":db_user.email,
@@ -216,9 +218,10 @@ async def refresh_access_token(request:RefreshTokenRequest):
 
 
 
-@router.post("/verify-email")
-async def verify_email(token:str):
 
+
+@router.post("/verify-email")
+async def verify_email(token:str,db: Session = Depends(get_db)):
     email=verify_verification_token(token)
 
     if not email:
@@ -230,7 +233,55 @@ async def verify_email(token:str):
     if not user:
         raise HTTPException(status_code=404,detail="user not found")
 
-    user.is_verfied=True
+    user.is_verified = True
     db.commit()
+    db.refresh(user)
     return {"message":"Email Verified"}
 
+
+
+
+@router.post("/forgot-password")
+async def forgot_password(
+    request: ForgotPasswordRequest,
+    db: Session = Depends(get_db)
+):
+
+    user = db.query(UserDB).filter(UserDB.email == request.email).first()
+
+    if not user:
+        raise HTTPException(
+        status_code=404,
+        detail="User not found")
+    token = create_password_reset_token(user.email)
+
+    await send_password_reset_email(user.email,token)
+    return {
+    "message":
+    "Password reset email sent"}
+
+
+@router.post("/reset-password")
+async def reset_passowrd(request:ResetPasswordRequest,db:Session = Depends(get_db)):
+
+
+    email=verify_password_reset_token(request.token)
+
+    if not email:
+        raise HTTPException(status_code=400,detail="Invalid token")
+
+    user=db.query(UserDB).filter(UserDB.email==email).first()
+
+    if not user:
+        raise HTTPException(status_code=404,detail="User not found")
+
+    user.hashed_password = hash_password(request.new_password)
+
+    db.commit()
+
+    
+
+    return {
+        "message":
+        "Password reset successful"
+    }

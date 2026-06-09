@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-from fastapi_email import FastMail,MessageSchema,ConnectionConfig
+from fastapi_mail import FastMail,MessageSchema,ConnectionConfig
 
 from app.config import MAIL_USERNAME,MAIL_PASSWORD,MAIL_FROM,MAIL_SERVER,MAIL_PORT,MAIL_STARTTLS,MAIL_SSL_TLS
 
@@ -26,20 +26,45 @@ async def send_verification_email(email:str,token:str):
 
     print(verification_link)
 
-message = MessageSchema(
+    message = MessageSchema(
     subject="Verify Your Account",
 
     recipients=[email],
 
     body=f"""
-Click below to verify:
+    Click below to verify:
+    {verification_link}
 
-{verification_link}
-""",
+    """,
 
     subtype="plain"
-)
+    )
 
-fm = FastMail(conf)
+    fm = FastMail(conf)
 
-await fm.send_message(message)
+    await fm.send_message(message)
+
+
+async def send_password_reset_email(
+        email:str,
+        token:str
+        ):
+
+    reset_link=(
+            f"http://localhost:5173/reset-password?token={token}"
+            )
+
+    message =MessageSchema(
+            subject= "Reset Your Pasword",
+            recipients=[email],
+            body = f"""
+            Click below to reset your password:
+
+            {reset_link}
+
+            """,
+
+            subtype="plain"
+            )
+    fm = FastMail(conf)
+    await fm.send_message(message)
