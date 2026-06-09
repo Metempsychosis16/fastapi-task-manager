@@ -5,7 +5,7 @@ from pydantic import BaseModel,Field,EmailStr
 from enum import Enum
 from typing import Optional
 from uuid import UUID, uuid4
-from sqlalchemy import Column,String,Boolean,ForeignKey,DateTime
+from sqlalchemy import Column,String,Boolean,ForeignKey,DateTime,text
 from app.database import Base
 from datetime import datetime
 
@@ -68,6 +68,10 @@ class UserDB(Base):
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
+    is_verified=Column(Boolean,default=False,nullable=False,)
+
+
+
 class SortOrder(str,Enum):
     asc="asc"
     desc="desc"

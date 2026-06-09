@@ -128,7 +128,17 @@ async def register(user:UserCreate,db:Session=Depends(get_db)):
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
+
+    token=create_verification_token(new_user.email)
+
+    send_verification_email(new_user.email,token)
+
+
+
+
     return db_user
+
+
 
 
 
@@ -141,9 +151,16 @@ async def login(user:UserCreate,db:Session=Depends(get_db)):
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 
+    if not user.is_verified:
+        raise HTTPException(status_code=403,detail="Email Not verified")
+
     access_token=create_access_token({"sub":db_user.email,
                                "role":db_user.role})
     refresh_token=create_refresh_token({"sub":db_user.email,"role":db_user.role})
+
+    
+
+
     return {"access_token":access_token,
             "refresh_token":refresh_token
 
@@ -199,4 +216,21 @@ async def refresh_access_token(request:RefreshTokenRequest):
 
 
 
+@router.post("/verify-email")
+async def verify_email(token:str):
+
+    email=verify_verification_token(token)
+
+    if not email:
+        raise HTTPException(status_code=400,detail="invalid token")
+
+
+    user= db.query(UserDB).filter(UserDB.email==email).first()
+
+    if not user:
+        raise HTTPException(status_code=404,detail="user not found")
+
+    user.is_verfied=True
+    db.commit()
+    return {"message":"Email Verified"}
 

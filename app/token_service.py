@@ -99,4 +99,20 @@ def verify_refresh_token(token:str):
 
         raise HTTPException(status_code=404,detail="Invalid refresh token")
 
+def create_verfication_token(email:str):
+
+    try :
+        expire= datatime.utcnow() + timedelta(hours=24)
+        payload={"sub":email,
+                 "type":"verify"
+                 "exp":expire
+                    }
+        token=jwt.encode(payload,SECRET_KEY,algorithms=ALGORITHM)
+
+        if payload.get("verify")!= "verify":
+            return None
+        return payload.get("sub")
+    except JWTError:
+    
+    return None
 
