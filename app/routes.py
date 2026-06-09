@@ -131,7 +131,7 @@ async def register(user:UserCreate,db:Session=Depends(get_db)):
 
     token=create_verification_token(new_user.email)
 
-    send_verification_email(new_user.email,token)
+    await send_verification_email(new_user.email,token)
 
 
 
