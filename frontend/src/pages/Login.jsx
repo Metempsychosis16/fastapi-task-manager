@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {login} from "../services/api";
 import {saveToken} from "../utils/token";
+import { Link } from "react-router-dom";
 
 
 export default function Login(){
@@ -53,8 +54,15 @@ export default function Login(){
 		
 		Login
 		</button>
+		
+		<br />
+
+		<Link to="/forgot-password">
+  	  	Forgot Password?
+		</Link>
 		</div>
 
 	);
+
 }
 
