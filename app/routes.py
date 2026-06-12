@@ -1,14 +1,14 @@
 #!/usr/bin/python3
 
 
-from fastapi import APIRouter,Depends,HTTPException,status
+from fastapi import APIRouter,Depends,HTTPException,status,BackgroundTasks
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from uuid import uuid4
 from sqlalchemy import desc
 
 
-from app.models import TaskDB,TaskCreate,TaskUpdate,TaskResponse,UserCreate,UserResponse,UserDB,SortOrder,MessageResponse,RefreshTokenRequest,ForgotPasswordRequest,ResetPasswordRequest
+from app.models import TaskDB,TaskCreate,TaskUpdate,TaskResponse,UserCreate,UserResponse,UserDB,SortOrder,MessageResponse,RefreshTokenRequest,ForgotPasswordRequest,ResetPasswordRequest,NotificationDB
 from app.auth import hash_password,verify_password
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
@@ -19,6 +19,11 @@ import os
 from app.permissions import require_admin
 from app.token_service import create_access_token,verify_token,verify_refresh_token,create_refresh_token,create_verification_token,verify_verification_token,create_password_reset_token,verify_password_reset_token
 from app.email_service import send_verification_email,send_password_reset_email
+from app.background_tasks import send_welcome_email_task
+
+from app.notification_service import create_notification
+
+
 
 
 router=APIRouter()
@@ -120,7 +125,7 @@ async def delete_task(task_id:str,current_user:str=Depends(get_current_user),db:
 
 
 @router.post("/register",tags=["Authentication"],summary="Register a new user",description="Creates a new account with hased password",response_model=UserResponse,status_code=status.HTTP_201_CREATED)
-async def register(user:UserCreate,db:Session=Depends(get_db)):
+async def register(user:UserCreate,background_tasks:BackgroundTasks,db:Session=Depends(get_db)):
     
     existing_user= db.query(UserDB).filter(UserDB.email==user.email).first()
     if existing_user:
@@ -131,9 +136,11 @@ async def register(user:UserCreate,db:Session=Depends(get_db)):
     db.commit()
     db.refresh(db_user)
 
+    create_notification(db,user.email,"Welcome to Task Manager!")
+
     token=create_verification_token(db_user.email)
 
-    await send_verification_email(db_user.email,token)
+    background_tasks.add_task(send_welcome_email_task,db_user.email,token)
 
 
 
@@ -284,4 +291,15 @@ async def reset_passowrd(request:ResetPasswordRequest,db:Session = Depends(get_d
     return {
         "message":
         "Password reset successful"
+    
     }
+
+@router.post("/notification")
+async def get_notification(current_user=Depends(get_current_user),db:Session=Depends(get_db)):
+
+    notification=db.query(NotificationDB).filter(NotificationDB.user_email==current_user["email"]).all()
+
+    return notification
+
+
+

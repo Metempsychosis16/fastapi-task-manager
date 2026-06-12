@@ -89,3 +89,17 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token:str
     new_password:str
+
+
+class NotificationDB(Base):
+    __tablename__="notifications"
+
+    id=Column(String,primary_key=True)
+
+    user_email=Column(String,nullable=False)
+
+    message=Column(String,nullable=False)
+
+    is_read=Column(Boolean,default=False)
+
+    created_at=Column(DateTime,default=datetime.utcnow)

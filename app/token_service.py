@@ -82,7 +82,7 @@ def verify_token(token: str):
 def verify_refresh_token(token:str):
 
     try:
-        payload=jwt.decode(token,SECRET_KEY,algorithms=ALGORITHM)
+        payload=jwt.decode(token,SECRET_KEY,algorithms=[ALGORITHM])
 
         token_type=payload.get("type")
 
