@@ -17,5 +17,5 @@ def get_cache(key):
 
 def set_cache(key,value,expire=300):
 
-    redis_client(key,json.dumps(value),ex=expire)
+    redis_client.set(key,json.dumps(value),ex=expire)
 

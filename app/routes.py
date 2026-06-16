@@ -109,7 +109,7 @@ async def get_taskdb(skip:int=0,limit:int=10,q:str|None=None,completed:bool|None
 @router.get("/tasks/{task_id}",response_model=TaskResponse)
 
 async def get_task(task_id:str,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user).first()
+    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user.email).first()
    
     if not task:
         raise HTTPException(status_code=404,detail="task not found")
@@ -207,11 +207,11 @@ async def verify_email(token:str,db:Session=Depends(get_db)):
 async def login(user:UserCreate,db:Session=Depends(get_db)):
     db_user=db.query(UserDB).filter(UserDB.email==user.email).first()
 
-    if not db_user.is_verified:
-        raise HTTPException( status_code=403,detail="Verify your email first" )
-
     if not db_user:
-        raise HTTPException(status_code=401,detail="Invalid Credentials")
+        raise HTTPException( status_code=401,detail="Invalid Credentials" )
+
+    if not db_user.is_verified:
+        raise HTTPException(status_code=403,detail="Verify your email first")
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 

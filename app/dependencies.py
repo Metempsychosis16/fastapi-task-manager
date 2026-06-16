@@ -3,6 +3,7 @@
 from fastapi import Depends,HTTPException
 from fastapi.security import HTTPBearer,HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
+from app.models import UserDB
 
 from app.database import SessionLocal
 from app.auth import verify_token
@@ -19,11 +20,15 @@ def get_db():
     finally:
         db.close()
 
-async def get_current_user( 
-                           credentials: HTTPAuthorizationCredentials = Depends(security)
-):
+async def get_current_user( credentials: HTTPAuthorizationCredentials = Depends(security),db:Session=Depends(get_db)):
+
     token = credentials.credentials
     email = verify_token(token)
     
-    return email
+    user = db.query(UserDB).filter(UserDB.email == email).first()
 
+
+    if not user:
+        raise HTTPException(status_code=404,detail="User not found" )
+
+    return user
