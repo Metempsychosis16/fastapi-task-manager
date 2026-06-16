@@ -18,8 +18,8 @@ import shutil
 import os
 from app.redis_client import redis_client
 from app.cache_service import get_cache,set_cache
-from app.models import ForgotPasswordRequest,ResetPasswordRequest
-from app.token_service import create_verification_token,create_reset_token 
+from app.models import ForgotPasswordRequest,ResetPasswordRequest,RefreshTokenRequest
+from app.token_service import create_verification_token,create_reset_token,create_refresh_token,verify_refresh_token
 from app.email_service import send_verification_email,send_password_reset_email
 from app.permissions import require_admin
 
@@ -215,9 +215,21 @@ async def login(user:UserCreate,db:Session=Depends(get_db)):
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 
-    token=create_access_token({"sub":db_user.email
-                               ,"role":db_user.role})
-    return {"access_token":token}
+    access_token=create_access_token({"sub":db_user.email ,"role":db_user.role})
+    refresh_token=create_refresh_token({"sub":db_user.email,"role":db_user.role})
+
+    return {"access_token":access_token,
+            "refresh_token":refresh_token
+            }
+
+@router.post("/refresh")
+async def refresh_token_route(data:RefreshTokenRequest):
+
+    payload=verify_refresh_token(data.refresh_token)
+
+    access_token=create_access_token({"sub":payload["sub"], "role":payload["role"]})
+
+    return{"access_token":access_token}
 
 
 UPLOAD_DIR="app/uploads"
