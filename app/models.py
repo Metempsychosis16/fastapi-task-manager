@@ -5,11 +5,15 @@ from pydantic import BaseModel,Field,EmailStr
 from enum import Enum
 from typing import Optional
 from uuid import UUID, uuid4
-from sqlalchemy import Column,String,Boolean,ForeignKey
+from sqlalchemy import Column,String,Boolean,ForeignKey,DateTime,text
 from app.database import Base
+<<<<<<< HEAD
 from sqlalchemy import DateTime
 from datetime import datetime
 
+=======
+from datetime import datetime
+>>>>>>> feature/email-verification
 
 class TaskDB(Base):
     __tablename__="tasks"
@@ -19,8 +23,14 @@ class TaskDB(Base):
     description=Column(String)
     completed=Column(Boolean,default=False)
     owner_email=Column(String,ForeignKey("users.email"))
+<<<<<<< HEAD
     created_at = Column(DateTime,default=datetime.utcnow)
     updated_at = Column(DateTime,default=datetime.utcnow,onupdate=datetime.utcnow)
+=======
+    created_at=Column(DateTime,default=datetime.utcnow,nullable=False)
+    updated_at=Column(DateTime,default=datetime.utcnow,onupdate=datetime.utcnow,nullable=False)
+
+>>>>>>> feature/email-verification
 
 class TaskCreate(BaseModel):
 
@@ -40,10 +50,16 @@ class TaskResponse(BaseModel):
     title:str
     description:str
     completed:bool
+<<<<<<< HEAD
     created_at: datetime
     updated_at: datetime
     model_config={
         "from_attributes":True}
+=======
+    created_at:datetime
+    updated_at:datetime
+
+>>>>>>> feature/email-verification
 class UserCreate(BaseModel):
     email:EmailStr
     password:str
@@ -74,7 +90,13 @@ class UserDB(Base):
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
+<<<<<<< HEAD
     is_verified = Column(Boolean,default=False,nullable=False)
+=======
+    is_verified=Column(Boolean,default=False,nullable=False,)
+
+
+>>>>>>> feature/email-verification
 
 class SortOrder(str,Enum):
     asc="asc"
@@ -94,4 +116,29 @@ class ResetPasswordRequest(BaseModel):
 =======
 class RefreshTokenRequest(BaseModel):
     refresh_token:str
+<<<<<<< HEAD
 >>>>>>> feature/refresh-token
+=======
+    
+
+class ForgotPasswordRequest(BaseModel):
+    email:str
+
+class ResetPasswordRequest(BaseModel):
+    token:str
+    new_password:str
+
+
+class NotificationDB(Base):
+    __tablename__="notifications"
+
+    id=Column(String,primary_key=True)
+
+    user_email=Column(String,nullable=False)
+
+    message=Column(String,nullable=False)
+
+    is_read=Column(Boolean,default=False)
+
+    created_at=Column(DateTime,default=datetime.utcnow)
+>>>>>>> feature/email-verification

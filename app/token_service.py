@@ -106,7 +106,7 @@ def verify_token(token: str):
 def verify_refresh_token(token:str):
 
     try:
-        payload=jwt.decode(token,SECRET_KEY,algorithms=ALGORITHM)
+        payload=jwt.decode(token,SECRET_KEY,algorithms=[ALGORITHM])
 
         token_type=payload.get("type")
 
@@ -123,5 +123,78 @@ def verify_refresh_token(token:str):
 
         raise HTTPException(status_code=404,detail="Invalid refresh token")
 
+def create_verification_token(email: str):
 
+<<<<<<< HEAD
 >>>>>>> feature/refresh-token
+=======
+    expire = datetime.now(UTC) + timedelta(hours=24)
+
+    payload = {
+        "sub": email,
+        "type": "verify",
+        "exp": expire
+    }
+
+    token = jwt.encode(
+        payload,
+        SECRET_KEY,
+        algorithm=ALGORITHM
+    )
+
+    return token
+
+
+def verify_verification_token(token: str):
+
+    try:
+
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        if payload.get("type") != "verify":
+            return None
+
+        return payload.get("sub")
+
+    except JWTError:
+        return None
+
+def create_password_reset_token(email:str):
+
+    expire=datetime.now(UTC) + timedelta(minutes=30)
+        
+    payload= {
+            "sub":email,
+            "type":"password_reset",
+            "exp":expire
+
+            }
+
+    token = jwt.encode(payload,SECRET_KEY,algorithm=ALGORITHM)
+    return token
+
+
+
+
+def verify_password_reset_token(token: str):
+
+    try:
+
+        payload = jwt.decode(
+            token,
+            SECRET_KEY,
+            algorithms=[ALGORITHM]
+        )
+
+        if payload.get("type") != "password_reset":
+            return None
+
+        return payload.get("sub")
+
+    except JWTError:
+        return None
+>>>>>>> feature/email-verification
