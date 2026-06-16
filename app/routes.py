@@ -21,7 +21,7 @@ from app.cache_service import get_cache,set_cache
 from app.models import ForgotPasswordRequest,ResetPasswordRequest
 from app.token_service import create_verification_token,create_reset_token 
 from app.email_service import send_verification_email,send_password_reset_email
-
+from app.permissions import require_admin
 
 router=APIRouter()
 
@@ -215,7 +215,8 @@ async def login(user:UserCreate,db:Session=Depends(get_db)):
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 
-    token=create_access_token({"sub":db_user.email})
+    token=create_access_token({"sub":db_user.email
+                               ,"role":db_user.role})
     return {"access_token":token}
 
 
@@ -242,6 +243,10 @@ async def upload_file(file:UploadFile=File(...),current_user:str=Depends(get_cur
             "url":f"/uploads/{unique_name}"
             }
 
+@router.get("/admin",tags=["Admin"])
+async def admin_panel(admin=Depends(require_admin)):
+
+    return {"message":"Welcome Admin" }
 
 @router.post( "/forgot-password")
 async def forgot_password(data:ForgotPasswordRequest,db:Session=Depends(get_db)):

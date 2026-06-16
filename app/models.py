@@ -70,7 +70,9 @@ class UserDB(Base):
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
+    role=Column(String,default="user")
     is_verified = Column(Boolean,default=False,nullable=False)
+    
 
 class SortOrder(str,Enum):
     asc="asc"

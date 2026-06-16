@@ -23,7 +23,8 @@ def get_db():
 async def get_current_user( credentials: HTTPAuthorizationCredentials = Depends(security),db:Session=Depends(get_db)):
 
     token = credentials.credentials
-    email = verify_token(token)
+    payload=verify_token(token)
+    email = payload["email"]
     
     user = db.query(UserDB).filter(UserDB.email == email).first()
 
