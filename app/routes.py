@@ -16,6 +16,11 @@ from app.dependencies import get_db,get_current_user
 from fastapi import UploadFile,File
 import shutil
 import os
+from app.redis_client import redis_client
+from app.cache_service import get_cache,set_cache
+from app.models import ForgotPasswordRequest,ResetPasswordRequest
+from app.token_service import create_verification_token,create_reset_token 
+from app.email_service import send_verification_email,send_password_reset_email
 
 
 router=APIRouter()
@@ -35,22 +40,39 @@ async def protected_route(current_user:str = Depends(get_current_user)):
 
 @router.post("/tasks",response_model=TaskResponse)
 async def create_task(task:TaskCreate,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    db_task=TaskDB(title=task.title,description=task.description,completed=task.completed,owner_email=current_user)
+
+    db_task=TaskDB(title=task.title,description=task.description,completed=task.completed,owner_email=current_user.email)
+
     db.add(db_task)
     db.commit()
     db.refresh(db_task)
+
+    cache_pattern = f"tasks:{current_user.email}:*"
+
+    for key in redis_client.scan_iter(cache_pattern):
+
+        redis_client.delete(key)
+
     return db_task
 
+
+
 @router.get("/tasks",tags=["Tasks"],response_model=list[TaskResponse])
-
-
-
 async def get_taskdb(skip:int=0,limit:int=10,q:str|None=None,completed:bool|None=None,sort:SortOrder=SortOrder.asc ,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
 
+   
+    cache_key=(f"tasks:{current_user.email}:"
+               f"{skip}:{limit}:{q}:{completed}:{sort}")
 
-    query=db.query(TaskDB).filter(TaskDB.owner_email==current_user)
+    cached_tasks= get_cache(cache_key)
+    if cached_tasks:
+        return cached_tasks
 
 
+    query=db.query(TaskDB).filter(TaskDB.owner_email==current_user.email)
+
+
+    
 
     if q:
         query=query.filter(TaskDB.title.contains(q))
@@ -65,8 +87,24 @@ async def get_taskdb(skip:int=0,limit:int=10,q:str|None=None,completed:bool|None
 
     tasks=query.offset(skip).limit(limit).all()
 
+
+    task_data = [
+        {
+            "id": str(task.id),
+            "title": task.title,
+            "description": task.description,
+            "completed": task.completed,
+            "created_at": task.created_at.isoformat(),
+            "updated_at": task.updated_at.isoformat()
+        }
+        for task in tasks]
+
+    set_cache(
+        cache_key,
+        task_data
+    )
         
-    return tasks
+    return task_data
 
 @router.get("/tasks/{task_id}",response_model=TaskResponse)
 
@@ -83,7 +121,7 @@ async def get_task(task_id:str,current_user:str=Depends(get_current_user),db:Ses
 
 @router.put("/tasks/{task_id}",response_model=TaskResponse)
 async def update_task(task_id:str,updated:TaskUpdate,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    task= db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user).first()
+    task= db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user.email).first()
 
     if not task:
         raise HTTPException(status_code=404,detail="Task not found")
@@ -98,6 +136,13 @@ async def update_task(task_id:str,updated:TaskUpdate,current_user:str=Depends(ge
         task.completed=updated.completed
     db.commit()
     db.refresh(task)
+
+    cache_pattern = f"tasks:{current_user.email}:*"
+
+    for key in redis_client.scan_iter(cache_pattern):
+
+        redis_client.delete(key)
+
     return task
     
 
@@ -105,14 +150,19 @@ async def update_task(task_id:str,updated:TaskUpdate,current_user:str=Depends(ge
 
 async def delete_task(task_id:str,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
 
-    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user).first()
+    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user.email).first()
     
     if not task:
         raise HTTPException(status_code=404,detail="task not found")
 
     db.delete(task)
     db.commit()
-    
+
+    cache_pattern = f"tasks:{current_user.email}:*"
+
+    for key in redis_client.scan_iter(cache_pattern):
+        redis_client.delete(key) 
+
     return MessageResponse(message="Task Deleted")
 
 
@@ -123,11 +173,32 @@ async def register(user:UserCreate,db:Session=Depends(get_db)):
     if existing_user:
         raise HTTPException(status_code=400,detail="Email already exists")
 
-    db_user=UserDB(email=user.email,password=hash_password(user.password))
+    db_user=UserDB(email=user.email,password=hash_password(user.password),is_verified=False)
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
+
+    token = create_verification_token(db_user.email)
+    await send_verification_email(db_user.email,token)
     return db_user
+
+@router.post("/verify-email")
+async def verify_email(token:str,db:Session=Depends(get_db)):
+
+    email=verify_token(token)
+    user=(db.query(UserDB).filter(UserDB.email == email).first())
+
+    if not user:
+        raise HTTPException( status_code=404, detail="User not found")
+
+    user.is_verified=True
+
+    db.commit()
+
+    return { "message": "Email verified"}
+
+
+
 
 
 
@@ -135,6 +206,10 @@ async def register(user:UserCreate,db:Session=Depends(get_db)):
 
 async def login(user:UserCreate,db:Session=Depends(get_db)):
     db_user=db.query(UserDB).filter(UserDB.email==user.email).first()
+
+    if not db_user.is_verified:
+        raise HTTPException( status_code=403,detail="Verify your email first" )
+
     if not db_user:
         raise HTTPException(status_code=401,detail="Invalid Credentials")
     if not verify_password(user.password,db_user.password):
@@ -149,7 +224,7 @@ os.makedirs(UPLOAD_DIR,exist_ok=True)
 
 @router.post("/upload",tags=["Upload Files"])
 async def upload_file(file:UploadFile=File(...),current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    task=db.query(TaskDB).filter(TaskDB.owner_email==current_user).first()
+    task=db.query(TaskDB).filter(TaskDB.owner_email==current_user.email).first()
     
     unique_name=f"{uuid4()}_{file.filename}"
     
@@ -168,4 +243,37 @@ async def upload_file(file:UploadFile=File(...),current_user:str=Depends(get_cur
             }
 
 
+@router.post( "/forgot-password")
+async def forgot_password(data:ForgotPasswordRequest,db:Session=Depends(get_db)):
 
+    user=(db.query(UserDB).filter(UserDB.email == data.email).first())
+
+    if not user:
+
+        raise HTTPException(status_code=404,detail="User not found")
+
+    token = create_reset_token( user.email)
+    return { "reset_token": token }
+
+@router.post( "/reset-password")
+async def reset_password(data:ResetPasswordRequest,db:Session=Depends(get_db)):
+
+    
+
+    email=verify_token(data.token)
+
+    user=(db.query(UserDB) .filter( UserDB.email == email) .first())
+
+    if not user:
+
+        raise HTTPException(status_code=404, detail="User not found")
+    user.password = hash_password(data.new_password)
+
+    db.commit()
+
+    return {"message":"Password updated" }
+
+@router.get("/redis-check")
+
+async def redis_check():
+    return{"redis":redis_client.ping()}

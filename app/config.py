@@ -12,3 +12,15 @@ ACCESS_TOKEN_EXPIRE_MINUTES=int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES",60))
 
 if not SECRET_KEY:
     raise ValueError("SECRET_KEY missing")
+
+
+MAIL_USERNAME = os.getenv("MAIL_USERNAME")
+
+MAIL_PASSWORD = os.getenv("MAIL_PASSWORD")
+
+MAIL_SERVER = os.getenv("MAIL_SERVER")
+
+MAIL_PORT = int(os.getenv("MAIL_PORT",587 ))
+
+MAIL_FROM = os.getenv( "MAIL_FROM")
+
