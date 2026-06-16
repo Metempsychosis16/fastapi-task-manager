@@ -66,7 +66,11 @@ class UserResponse(BaseModel):
 
 class UserDB(Base):
     __tablename__="users"
+<<<<<<< HEAD
 
+=======
+    role=Column(String,default="user")
+>>>>>>> feature/refresh-token
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
@@ -79,6 +83,7 @@ class MessageResponse(BaseModel):
     message:str
 
 
+<<<<<<< HEAD
 class ForgotPasswordRequest(BaseModel):
     email: EmailStr
 
@@ -86,3 +91,7 @@ class ForgotPasswordRequest(BaseModel):
 class ResetPasswordRequest(BaseModel):
     token:str
     new_password:str=Field(min_length=6)
+=======
+class RefreshTokenRequest(BaseModel):
+    refresh_token:str
+>>>>>>> feature/refresh-token
