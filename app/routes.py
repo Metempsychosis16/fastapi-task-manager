@@ -16,6 +16,7 @@ from app.dependencies import get_db,get_current_user
 from fastapi import UploadFile,File
 import shutil
 import os
+from app.permissions import require_admin
 
 
 router=APIRouter()
@@ -140,7 +141,8 @@ async def login(user:UserCreate,db:Session=Depends(get_db)):
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 
-    token=create_access_token({"sub":db_user.email})
+    token=create_access_token({"sub":db_user.email,
+                               "role":db_user.role})
     return {"access_token":token}
 
 
@@ -168,4 +170,8 @@ async def upload_file(file:UploadFile=File(...),current_user:str=Depends(get_cur
             }
 
 
-
+@router.get("/admin/users")
+async def get_all_users(current_user=Depends(get_current_user),db:Session=Depends(get_db)):
+    require_admin(current_user)
+    users=db.query(UserDB).all()
+    return users

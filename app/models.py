@@ -20,9 +20,9 @@ class TaskDB(Base):
 
 class TaskCreate(BaseModel):
 
-    title:str=Field(min_length=3)
-    description:str=Field(min_length=5)
-    completed:bool=False
+    title:str=Field(min_length=3,max_length=70)
+    description:Optional[str]=Field(min_length=5,max_length=1000)
+    completed:Optional[bool]=False
 
 class TaskUpdate(BaseModel):
 
@@ -59,6 +59,7 @@ class UserResponse(BaseModel):
 
 class UserDB(Base):
     __tablename__="users"
+    role=Column(String,default="user")
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
