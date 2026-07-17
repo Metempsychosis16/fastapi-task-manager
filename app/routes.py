@@ -8,15 +8,16 @@ from uuid import uuid4
 from sqlalchemy import desc
 
 
-from app.models import TaskDB,TaskCreate,TaskUpdate,TaskResponse,UserCreate,UserResponse,UserDB,SortOrder,MessageResponse
-from app.auth import hash_password,verify_password,create_access_token
+from app.models import TaskDB,TaskCreate,TaskUpdate,TaskResponse,UserCreate,UserResponse,UserDB,SortOrder,MessageResponse,RefreshTokenRequest
+from app.auth import hash_password,verify_password
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from app.auth import verify_token
+
 from app.dependencies import get_db,get_current_user
 from fastapi import UploadFile,File
 import shutil
 import os
-
+from app.permissions import require_admin
+from app.token_service import create_access_token,verify_token,verify_refresh_token,create_refresh_token
 
 router=APIRouter()
 
@@ -35,7 +36,7 @@ async def protected_route(current_user:str = Depends(get_current_user)):
 
 @router.post("/tasks",response_model=TaskResponse)
 async def create_task(task:TaskCreate,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    db_task=TaskDB(title=task.title,description=task.description,completed=task.completed,owner_email=current_user)
+    db_task=TaskDB(title=task.title,description=task.description,completed=task.completed,owner_email=current_user["email"])
     db.add(db_task)
     db.commit()
     db.refresh(db_task)
@@ -48,7 +49,7 @@ async def create_task(task:TaskCreate,current_user:str=Depends(get_current_user)
 async def get_taskdb(skip:int=0,limit:int=10,q:str|None=None,completed:bool|None=None,sort:SortOrder=SortOrder.asc ,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
 
 
-    query=db.query(TaskDB).filter(TaskDB.owner_email==current_user)
+    query=db.query(TaskDB).filter(TaskDB.owner_email==current_user["email"])
 
 
 
@@ -71,7 +72,7 @@ async def get_taskdb(skip:int=0,limit:int=10,q:str|None=None,completed:bool|None
 @router.get("/tasks/{task_id}",response_model=TaskResponse)
 
 async def get_task(task_id:str,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user).first()
+    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user["email"]).first()
    
     if not task:
         raise HTTPException(status_code=404,detail="task not found")
@@ -83,7 +84,7 @@ async def get_task(task_id:str,current_user:str=Depends(get_current_user),db:Ses
 
 @router.put("/tasks/{task_id}",response_model=TaskResponse)
 async def update_task(task_id:str,updated:TaskUpdate,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
-    task= db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user).first()
+    task= db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user["email"]).first()
 
     if not task:
         raise HTTPException(status_code=404,detail="Task not found")
@@ -105,7 +106,7 @@ async def update_task(task_id:str,updated:TaskUpdate,current_user:str=Depends(ge
 
 async def delete_task(task_id:str,current_user:str=Depends(get_current_user),db:Session=Depends(get_db)):
 
-    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user).first()
+    task=db.query(TaskDB).filter(TaskDB.id==task_id,TaskDB.owner_email==current_user["email"]).first()
     
     if not task:
         raise HTTPException(status_code=404,detail="task not found")
@@ -140,8 +141,13 @@ async def login(user:UserCreate,db:Session=Depends(get_db)):
     if not verify_password(user.password,db_user.password):
         raise HTTPException(status_code=401,detail="Invalid Credentials")
 
-    token=create_access_token({"sub":db_user.email})
-    return {"access_token":token}
+    access_token=create_access_token({"sub":db_user.email,
+                               "role":db_user.role})
+    refresh_token=create_refresh_token({"sub":db_user.email,"role":db_user.role})
+    return {"access_token":access_token,
+            "refresh_token":refresh_token
+
+            }
 
 
 UPLOAD_DIR="app/uploads"
@@ -166,6 +172,31 @@ async def upload_file(file:UploadFile=File(...),current_user:str=Depends(get_cur
             "filename":unique_name,
             "url":f"/uploads/{unique_name}"
             }
+
+
+@router.get("/admin/users")
+async def get_all_users(current_user=Depends(get_current_user),db:Session=Depends(get_db)):
+    require_admin(current_user)
+    users=db.query(UserDB).all()
+    return users
+
+
+@router.post("/refresh",tags=["Authentication"])
+async def refresh_access_token(request:RefreshTokenRequest):
+    payload=verify_refresh_token(request.refresh_token)
+
+    new_access_token=create_access_token(
+            {
+
+            "sub":payload["sub"],
+            "role":payload["role"]
+
+            }
+
+        )
+    return {"access_token":new_access_token}
+
+
 
 
 
