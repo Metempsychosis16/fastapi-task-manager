@@ -7,6 +7,9 @@ from typing import Optional
 from uuid import UUID, uuid4
 from sqlalchemy import Column,String,Boolean,ForeignKey
 from app.database import Base
+from sqlalchemy import DateTime
+from datetime import datetime
+
 
 class TaskDB(Base):
     __tablename__="tasks"
@@ -16,13 +19,14 @@ class TaskDB(Base):
     description=Column(String)
     completed=Column(Boolean,default=False)
     owner_email=Column(String,ForeignKey("users.email"))
-
+    created_at = Column(DateTime,default=datetime.utcnow)
+    updated_at = Column(DateTime,default=datetime.utcnow,onupdate=datetime.utcnow)
 
 class TaskCreate(BaseModel):
 
-    title:str=Field(min_length=3)
-    description:str=Field(min_length=5)
-    completed:bool=False
+    title:str=Field(min_length=3,max_length=70)
+    description:Optional[str]=Field(min_length=5,max_length=1000)
+    completed:Optional[bool]=False
 
 class TaskUpdate(BaseModel):
 
@@ -36,7 +40,10 @@ class TaskResponse(BaseModel):
     title:str
     description:str
     completed:bool
-
+    created_at: datetime
+    updated_at: datetime
+    model_config={
+        "from_attributes":True}
 class UserCreate(BaseModel):
     email:EmailStr
     password:str
@@ -59,11 +66,30 @@ class UserResponse(BaseModel):
 
 class UserDB(Base):
     __tablename__="users"
+
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
+    role=Column(String,default="user")
+    is_verified = Column(Boolean,default=False,nullable=False)
+    
+
 class SortOrder(str,Enum):
     asc="asc"
     desc="desc"
 class MessageResponse(BaseModel):
     message:str
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordRequest(BaseModel):
+    token:str
+    new_password:str=Field(min_length=6)
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token:str
+
+
