@@ -49,6 +49,7 @@ def verify_token(token: str):
         )
 
         email = payload.get("sub")
+        role=payload.get("role")
 
         if email is None:
             raise HTTPException(
@@ -56,7 +57,8 @@ def verify_token(token: str):
                 detail="Invalid token"
             )
 
-        return email
+        return {"email":email,
+                "role":role}
 
     except JWTError as e:
 
