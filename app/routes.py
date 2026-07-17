@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 
 
-from fastapi import APIRouter,Depends,HTTPException,status
+from fastapi import APIRouter,Depends,HTTPException,status,Request
 from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from uuid import uuid4
@@ -22,6 +22,8 @@ from app.models import ForgotPasswordRequest,ResetPasswordRequest,RefreshTokenRe
 from app.token_service import create_verification_token,create_reset_token,create_refresh_token,verify_refresh_token
 from app.email_service import send_verification_email,send_password_reset_email
 from app.permissions import require_admin
+
+from app.rate_limiter import check_login_limit,failed_login,successful_login
 
 router=APIRouter()
 
@@ -204,16 +206,27 @@ async def verify_email(token:str,db:Session=Depends(get_db)):
 
 @router.post("/login",tags=["Login"],summary="User Login",status_code=status.HTTP_200_OK)
 
-async def login(user:UserCreate,db:Session=Depends(get_db)):
+async def login(user:UserCreate,request:Request,db:Session=Depends(get_db)):
+    ip=request.client.host
+    check_login_limit(ip)
     db_user=db.query(UserDB).filter(UserDB.email==user.email).first()
 
     if not db_user:
+        failed_login(ip)
+
         raise HTTPException( status_code=401,detail="Invalid Credentials" )
 
+
     if not db_user.is_verified:
+
+
         raise HTTPException(status_code=403,detail="Verify your email first")
     if not verify_password(user.password,db_user.password):
+
+        failed_login(ip)
         raise HTTPException(status_code=401,detail="Invalid Credentials")
+
+    succuessful_login(iip)
 
     access_token=create_access_token({"sub":db_user.email ,"role":db_user.role})
     refresh_token=create_refresh_token({"sub":db_user.email,"role":db_user.role})

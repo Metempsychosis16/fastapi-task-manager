@@ -33,3 +33,12 @@ MAIL_SSL_TLS = os.getenv(
     "MAIL_SSL_TLS",
     "False"
 ).lower() == "true"
+
+REDIS_HOST=os.getenv("REDIS_HOST")
+REDIS_PORT = os.getenv("REDIS_PORT")
+
+LOGIN_RATE_LIMIT = os.getenv("LOGIN_RATE_LIMIT")
+REGISTER_RATE_LIMIT = os.getenv("REGISTER_RATE_LIMIT")
+
+LOGIN_LOCK_TIME = int(os.getenv("LOGIN_LOCK_TIME"))
+MAX_LOGIN_ATTEMPTS = int(os.getenv("MAX_LOGIN_ATTEMPTS"))

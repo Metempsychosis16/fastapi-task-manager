@@ -1,6 +1,6 @@
 export function saveToken(token){
 
-	localStorage.setItem("token",token);
+	localStorage.setItem("access_token",token);
 
 
 
@@ -8,11 +8,13 @@ export function saveToken(token){
 
 export function getToken(){
 
-	return localStorage.getItem("token");
+	return localStorage.getItem("access_token");
 
 
 }
 export function removeToken(){
 
-	localStorage.removeItem("token");
+	localStorage.removeItem("access_token");
 }
+
+
