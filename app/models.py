@@ -5,8 +5,9 @@ from pydantic import BaseModel,Field,EmailStr
 from enum import Enum
 from typing import Optional
 from uuid import UUID, uuid4
-from sqlalchemy import Column,String,Boolean,ForeignKey
+from sqlalchemy import Column,String,Boolean,ForeignKey,DateTime
 from app.database import Base
+from datetime import datetime
 
 class TaskDB(Base):
     __tablename__="tasks"
@@ -16,13 +17,15 @@ class TaskDB(Base):
     description=Column(String)
     completed=Column(Boolean,default=False)
     owner_email=Column(String,ForeignKey("users.email"))
+    created_at=Column(DateTime,default=datetime.utcnow,nullable=False)
+    updated_at=Column(DateTime,default=datetime.utcnow,onupdate=datetime.utcnow,nullable=False)
 
 
 class TaskCreate(BaseModel):
 
-    title:str=Field(min_length=3)
-    description:str=Field(min_length=5)
-    completed:bool=False
+    title:str=Field(min_length=3,max_length=70)
+    description:Optional[str]=Field(min_length=5,max_length=1000)
+    completed:Optional[bool]=False
 
 class TaskUpdate(BaseModel):
 
@@ -36,6 +39,8 @@ class TaskResponse(BaseModel):
     title:str
     description:str
     completed:bool
+    created_at:datetime
+    updated_at:datetime
 
 class UserCreate(BaseModel):
     email:EmailStr
@@ -59,6 +64,7 @@ class UserResponse(BaseModel):
 
 class UserDB(Base):
     __tablename__="users"
+    role=Column(String,default="user")
     id=Column(String,primary_key=True,default=lambda:str(uuid4()))
     email=Column(String,unique=True)
     password=Column(String)
@@ -67,3 +73,9 @@ class SortOrder(str,Enum):
     desc="desc"
 class MessageResponse(BaseModel):
     message:str
+
+
+class RefreshTokenRequest(BaseModel):
+    refresh_token:str
+    
+
